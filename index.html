@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Soldier Shooter Runner - Stats Update</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #eee; font-family: 'Arial', sans-serif; user-select: none; -webkit-user-select: none; }
+        
+        #ui-container {
+            display: none; 
+            position: absolute; top: 20px; width: 100%; justify-content: space-between; padding: 0 40px; box-sizing: border-box; pointer-events: none; z-index: 10;
+        }
+        .ui-box {
+            background: rgba(255,255,255,0.8); padding: 10px 30px; border-radius: 15px; border: 3px solid #333;
+            color: #333; font-size: 28px; font-weight: bold; text-shadow: 1px 1px 0px rgba(255,255,255,1);
+        }
+        #count-box { border-color: #3b82f6; color: #0044aa; }
+        
+        /* 死んだ味方の数用ボックス */
+        #dead-box {
+            border-color: #666; color: #333; font-size: 20px; margin-top: 10px;
+            padding: 8px 20px;
+        }
+        
+        #left-ui {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            pointer-events: none; 
+        }
+
+        #right-ui {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            pointer-events: none;
+        }
+
+        #reset-btn, #home-btn {
+            margin-top: 10px;
+            background: #ffffff; 
+            border: 3px solid #333; 
+            border-radius: 10px;
+            padding: 8px 20px; 
+            font-weight: bold; 
+            font-size: 18px; 
+            color: #333;
+            cursor: pointer;
+            pointer-events: auto; 
+            box-shadow: 2px 2px 0 rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+            width: 100%; 
+            text-align: center;
+        }
+        #reset-btn:hover, #home-btn:hover { background: #f0f0f0; }
+        #reset-btn:active, #home-btn:active { transform: translateY(2px); box-shadow: none; }
+
+        #instructions {
+            display: none;
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            color: rgba(0,0,0,0.6); font-size: 16px; pointer-events: none;
+            background: rgba(255,255,255,0.5); padding: 5px 15px; border-radius: 20px;
+        }
+
+        .fullscreen-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        #start-screen { display: flex; }
+        
+        .title-text {
+            font-size: 60px; color: #fff; font-weight: 900; font-style: italic;
+            text-shadow: 4px 4px 0 #3b82f6;
+            margin-bottom: 10px; text-align: center;
+        }
+        .subtitle-text {
+            font-size: 24px; color: #eee; margin-bottom: 40px; text-shadow: 2px 2px 0 #000;
+        }
+        
+        .difficulty-container {
+            display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; max-width: 900px; margin-bottom: 30px;
+        }
+        .diff-btn {
+            padding: 15px 25px; font-size: 20px; color: white; border: none;
+            border-radius: 15px; cursor: pointer; font-weight: bold;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+            transition: transform 0.1s, box-shadow 0.1s;
+            min-width: 140px;
+        }
+        .diff-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 rgba(0,0,0,0.3); }
+        .diff-btn:active { transform: translateY(4px); box-shadow: 0 0 0 rgba(0,0,0,0.3); }
+
+        .btn-easy { background: #4ade80; border: 2px solid #22c55e; }
+        .btn-normal { background: #3b82f6; border: 2px solid #2563eb; }
+        .btn-hard { background: #ef4444; border: 2px solid #dc2626; }
+        .btn-extreme { background: #a855f7; border: 2px solid #9333ea; }
+        .btn-impossible { background: #1f2937; border: 2px solid #000; color: #ff0000; text-shadow: 0 0 5px red; }
+
+        .rule-btn {
+            margin-top: 20px;
+            background: #fff; border: 3px solid #3b82f6; color: #3b82f6;
+            padding: 10px 40px; font-size: 20px; font-weight: bold; border-radius: 30px;
+            cursor: pointer; transition: 0.2s;
+        }
+        .rule-btn:hover { background: #3b82f6; color: #fff; }
+
+        /* ルール画面 */
+        #rule-screen {
+            display: none;
+            z-index: 110; 
+        }
+        .rule-box {
+            background: white; width: 85%; max-width: 800px; 
+            padding: 30px; 
+            border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            text-align: center;
+            max-height: 85vh; 
+            overflow-y: auto; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .rule-box h2 {
+            margin-top: 0; color: #333; font-size: 28px; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 20px;
+        }
+        .rule-text {
+            text-align: left; font-size: 15px; 
+            line-height: 1.6; color: #444;
+            margin-bottom: 20px; white-space: pre-wrap; 
+            width: 100%;
+        }
+
+        #result-screen { display: none; }
+        
+        .result-title {
+            font-size: 80px; color: #fff; font-weight: 900;
+            text-shadow: 4px 4px 0 #000;
+            margin-bottom: 30px;
+        }
+        .result-clear { color: #fbbf24; text-shadow: 4px 4px 0 #d97706; }
+        .result-gameover { color: #ef4444; text-shadow: 4px 4px 0 #991b1b; }
+
+        .action-btn {
+            padding: 15px 40px; font-size: 20px; background: white; border: none;
+            border-radius: 50px; cursor: pointer; font-weight: bold; margin: 0 10px;
+            color: #333; border: 3px solid #333;
+            transition: transform 0.1s;
+        }
+        .action-btn:hover { transform: scale(1.05); background: #f0f0f0; }
+    </style>
+</head>
+<body>
+
+<div id="start-screen" class="fullscreen-overlay">
+    <div class="title-text">SOLDIER RUNNER</div>
+    <div class="subtitle-text">難易度を選んでスタート</div>
+    <div class="difficulty-container">
+        <button class="diff-btn btn-easy" onclick="selectDifficulty('easy')">かんたん</button>
+        <button class="diff-btn btn-normal" onclick="selectDifficulty('normal')">ふつう</button>
+        <button class="diff-btn btn-hard" onclick="selectDifficulty('hard')">むずかしい</button>
+        <button class="diff-btn btn-extreme" onclick="selectDifficulty('extreme')">激ムズ</button>
+        <button class="diff-btn btn-impossible" onclick="selectDifficulty('impossible')">impossible</button>
+    </div>
+    <button class="rule-btn" onclick="showRules()">ルール・説明</button>
+</div>
+
+<!-- ルール画面 -->
+<div id="rule-screen" class="fullscreen-overlay">
+    <div class="rule-box">
+        <h2>ルール・説明</h2>
+        <div class="rule-text">味方を増やして敵を倒すゲーム！
+障害物（トゲ）にあたらないように敵をすべて倒そう！
+
+敵を倒しきれず、自分より後ろに敵がいってしまうor障害物にあたり、味方の数が０になってしまうor敵を倒しきれず味方に敵が当たってしまう　が「GAME OVER」になります。
+すべての敵を倒したら「CLEAR」になります。
+
+左の大きな黄色の箱は　球を当て、数が０になると光り、弾速、弾量が１．５倍になる。
+途中で味方を増やす壁「＋１」の中に一回だけ「×２」の壁が来るぞ！
+
+（最初のほうはラグいけど、最後のほうになると重くならなくなり、一瞬スピードが上がることがあるから注意な！！）</div>
+        <button class="action-btn" onclick="hideRules()">戻る</button>
+    </div>
+</div>
+
+<div id="result-screen" class="fullscreen-overlay">
+    <div id="result-text" class="result-title result-gameover">GAME OVER</div>
+    <div>
+        <button class="action-btn" onclick="retryGame()">スタートに戻る</button>
+        <button class="action-btn" onclick="goHome()">ホームに戻る</button>
+    </div>
+</div>
+
+<div id="ui-container">
+    <div id="left-ui">
+        <button id="reset-btn" onclick="retryGame()">やり直す</button>
+        <button id="home-btn" onclick="goHome()">ホームに戻る</button>
+    </div>
+    <div id="right-ui">
+        <div id="count-box" class="ui-box">味方の数: <span id="count">1</span></div>
+        <div id="dead-box" class="ui-box">死んだ味方の数: <span id="dead-count">0</span></div>
+    </div>
+</div>
+
+<div id="instructions">マウスを左右に動かして移動</div>
+
+<script>
+let scene, camera, renderer, player;
+let soldiers = [];
+let objects = []; 
+let bullets = [];
+let targetX = 0;
+let gameSpeed = 0.15; 
+let laneWidth = 6;
+let gameRunning = false; 
+let lastShootTime = 0;
+let lastSpawnZ = 0;
+let startTime = 0;
+let timeLimit = 60;
+let bossSpawned50 = false;
+let bossSpawned35 = false;
+let bossSpawned20 = false;
+let bossSpawned5 = false; 
+let spawnEnabled = true;
+let animationId = null;
+let isRainbowMode = false;
+let flashCounter = 0; 
+let theBonusItem = null;
+let hasSpawnedX2Gate = false;
+let deadCount = 0; // 死んだ味方の数
+
+// 定数設定
+const GATE_INTERVAL = 1.6; 
+const BULLET_RANGE = 54; 
+const ENEMY_START_OFFSET = 48; 
+const BASE_OBSTACLE_RATE = 0.01125; 
+const BONUS_DISTANCE = GATE_INTERVAL * 3; 
+
+// 難易度係数
+let difficultyMultiplier = 1.0; 
+let currentDifficulty = 'easy';
+
+function init() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf0f0f0); 
+    scene.fog = new THREE.Fog(0xf0f0f0, 40, 180);
+
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 12, -25);
+    camera.lookAt(0, 2, 25);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.5);
+    sun.position.set(20, 50, 20);
+    scene.add(sun);
+
+    // 地面（拡張）
+    const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(laneWidth * 8, 100000), 
+        new THREE.MeshPhongMaterial({ color: 0xffffff })
+    );
+    road.rotation.x = -Math.PI / 2;
+    scene.add(road);
+
+    // 壁の設置（レーンを増やす）
+    const wallHeight = 2.5;
+    const wallPositions = [-1.5 * laneWidth, -0.5 * laneWidth, 0.5 * laneWidth, 1.5 * laneWidth, 2.5 * laneWidth];
+    wallPositions.forEach((pos, idx) => {
+        const isEdge = (idx === 0 || idx === 4); 
+        const wallGeo = new THREE.BoxGeometry(isEdge ? 1.0 : 0.3, wallHeight, 100000);
+        const wallMat = new THREE.MeshPhongMaterial({ 
+            color: isEdge ? 0x222 : 0x2222ff, 
+            transparent: !isEdge, 
+            opacity: isEdge ? 1 : 0.3 
+        });
+        const wall = new THREE.Mesh(wallGeo, wallMat);
+        wall.position.set(pos, wallHeight/2, 0);
+        scene.add(wall);
+    });
+
+    const updateInput = (clientX) => {
+        const ratio = (clientX / window.innerWidth) - 0.5;
+        targetX = -ratio * (laneWidth * 5); 
+    };
+
+    window.addEventListener('mousemove', (e) => updateInput(e.clientX));
+    window.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) updateInput(e.touches[0].clientX);
+    });
+
+    window.addEventListener('resize', onWindowResize);
+    
+    renderer.render(scene, camera);
+}
+
+function selectDifficulty(level) {
+    currentDifficulty = level;
+    if (level === 'easy') difficultyMultiplier = 1.0;
+    if (level === 'normal') difficultyMultiplier = 1.2;
+    if (level === 'hard') difficultyMultiplier = 1.5;
+    if (level === 'extreme') difficultyMultiplier = 2.0;
+    if (level === 'impossible') difficultyMultiplier = 1.1; 
+    
+    startGame();
+}
+
+function showRules() {
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('rule-screen').style.display = 'flex';
+}
+
+function hideRules() {
+    document.getElementById('rule-screen').style.display = 'none';
+    document.getElementById('start-screen').style.display = 'flex';
+}
+
+function startGame() {
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('result-screen').style.display = 'none';
+    document.getElementById('ui-container').style.display = 'flex';
+    document.getElementById('instructions').style.display = 'block';
+
+    resetGameState();
+
+    player = createHuman(0x3b82f6);
+    scene.add(player);
+    soldiers.push(player);
+
+    for(let z = GATE_INTERVAL; z < ENEMY_START_OFFSET; z += GATE_INTERVAL) {
+        spawnGateOnly(z);
+    }
+    lastSpawnZ = ENEMY_START_OFFSET;
+    spawnWave(lastSpawnZ);
+
+    createBonusItem(player.position.z + BONUS_DISTANCE);
+
+    gameRunning = true;
+    startTime = Date.now();
+    
+    if (animationId) cancelAnimationFrame(animationId);
+    animate();
+}
+
+function resetGameState() {
+    gameRunning = false;
+    bossSpawned50 = false;
+    bossSpawned35 = false;
+    bossSpawned20 = false;
+    bossSpawned5 = false;
+    spawnEnabled = true;
+    lastShootTime = 0;
+    soldiers = [];
+    isRainbowMode = false;
+    flashCounter = 0;
+    theBonusItem = null;
+    hasSpawnedX2Gate = false;
+    deadCount = 0; // リセット
+    
+    const toRemove = [];
+    scene.traverse((child) => {
+        if (child.userData.type || child.userData.startZ || child.name === 'body' || child.name === 'head') {
+            if (objects.includes(child) || bullets.includes(child) || child === player) {
+               toRemove.push(child);
+            }
+        }
+    });
+    
+    objects.forEach(obj => scene.remove(obj));
+    bullets.forEach(obj => scene.remove(obj));
+    if (player) scene.remove(player);
+    soldiers.forEach(s => scene.remove(s));
+
+    objects = [];
+    bullets = [];
+    soldiers = [];
+    player = null;
+}
+
+function retryGame() {
+    startGame(); 
+}
+
+function goHome() {
+    document.getElementById('result-screen').style.display = 'none';
+    document.getElementById('ui-container').style.display = 'none';
+    document.getElementById('instructions').style.display = 'none';
+    document.getElementById('start-screen').style.display = 'flex';
+    gameRunning = false;
+    resetGameState();
+    renderer.render(scene, camera); 
+}
+
+function endGame(isClear) {
+    if (!gameRunning) return;
+    gameRunning = false;
+    
+    const resultText = document.getElementById('result-text');
+    if (isClear) {
+        resultText.innerText = "CLEAR!!";
+        resultText.className = "result-title result-clear";
+    } else {
+        resultText.innerText = "GAME OVER";
+        resultText.className = "result-title result-gameover";
+    }
+    
+    document.getElementById('result-screen').style.display = 'flex';
+    document.getElementById('ui-container').style.display = 'none';
+    document.getElementById('instructions').style.display = 'none';
+}
+
+function createHuman(color, scale = 1) {
+    const group = new THREE.Group();
+    group.userData.isHuman = true;
+    
+    const bodyMat = new THREE.MeshPhongMaterial({ color });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7 * scale, 1 * scale, 0.4 * scale), bodyMat);
+    body.position.y = 1.3 * scale;
+    body.name = "body"; 
+    group.add(body);
+    
+    const headMat = new THREE.MeshPhongMaterial({ color: 0xffdbac });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3 * scale, 16, 16), headMat);
+    head.position.y = 2.1 * scale;
+    head.name = "head"; 
+    group.add(head);
+    
+    const legGeo = new THREE.BoxGeometry(0.25 * scale, 0.8 * scale, 0.25 * scale);
+    const legL = new THREE.Mesh(legGeo, bodyMat);
+    legL.position.set(-0.2 * scale, 0.4 * scale, 0);
+    legL.name = "legL";
+    group.add(legL);
+    const legR = legL.clone();
+    legR.position.x = 0.2 * scale;
+    legR.name = "legR";
+    group.add(legR);
+    
+    group.userData.originalColor = color; 
+    return group;
+}
+
+function createObstacle(x, z) {
+    const geo = new THREE.ConeGeometry(0.6, 1.5, 8);
+    const mat = new THREE.MeshPhongMaterial({ color: 0x111111 });
+    const obs = new THREE.Mesh(geo, mat);
+    obs.position.set(x, 0.75, z);
+    obs.userData = { type: 'obstacle', hp: 5 };
+    scene.add(obs);
+    objects.push(obs);
+}
+
+function createBonusItem(z) {
+    const geo = new THREE.BoxGeometry(3 * 2.5, 3 * 2.5, 3 * 2.5); 
+    const texture = createItemTexture("500");
+    const mat = new THREE.MeshPhongMaterial({ color: 0xffd700, map: texture }); 
+    const item = new THREE.Mesh(geo, mat);
+    item.position.set(2.0 * laneWidth, 4, z);
+    item.userData = { type: 'bonus', hp: 500 }; 
+    scene.add(item);
+    objects.push(item);
+    theBonusItem = item; 
+}
+
+function createBossTexture(hp) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    
+    ctx.fillStyle = '#880000'; 
+    ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, 236, 236);
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 100px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(hp, 128, 128);
+    
+    return new THREE.CanvasTexture(canvas);
+}
+
+function createItemTexture(hp) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    
+    ctx.fillStyle = '#ffaa00'; 
+    ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, 236, 236);
+    
+    ctx.fillStyle = '#ff0000';
+    ctx.font = 'bold 70px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText("×1.5", 128, 80);
+
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 90px Arial';
+    ctx.fillText(hp, 128, 180);
+    
+    return new THREE.CanvasTexture(canvas);
+}
+
+function createX2GateTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    
+    const grad = ctx.createLinearGradient(0, 0, 256, 128);
+    grad.addColorStop(0, '#FFD700'); 
+    grad.addColorStop(0.5, '#FFFACD'); 
+    grad.addColorStop(1, '#DAA520'); 
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 128);
+    
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeRect(0, 0, 256, 128);
+
+    ctx.font = 'bold 90px Arial';
+    ctx.fillStyle = '#FF0000'; 
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText("×2", 128, 64);
+    
+    return new THREE.CanvasTexture(canvas);
+}
+
+function spawnBullet(originX, originZ) {
+    let color = 0xffaa00;
+    if (isRainbowMode) {
+        color = new THREE.Color().setHSL(Math.random(), 1.0, 0.5);
+    }
+
+    const bullet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 8, 8),
+        new THREE.MeshBasicMaterial({ color: color })
+    );
+    bullet.position.set(originX, 1.5, originZ + 1.5);
+    bullet.userData = { startZ: originZ };
+    scene.add(bullet);
+    bullets.push(bullet);
+}
+
+function createTextTexture(text) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(0, 255, 0, 0.4)'; 
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.font = 'bold 80px Arial';
+    ctx.fillStyle = 'white';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 64);
+    return new THREE.CanvasTexture(canvas);
+}
+
+function spawnGateOnly(zPos) {
+    if (gameRunning && !hasSpawnedX2Gate && (Date.now() - startTime) > 30000) {
+        hasSpawnedX2Gate = true;
+        
+        const gateGeo = new THREE.BoxGeometry(laneWidth * 0.8, 3, 0.2);
+        const texture = createX2GateTexture();
+        const gateMat = new THREE.MeshPhongMaterial({ 
+            map: texture, 
+            transparent: true, 
+            opacity: 0.9,
+            emissive: 0x555500 
+        });
+        const gate = new THREE.Mesh(gateGeo, gateMat);
+        gate.position.set(laneWidth, 1.5, zPos);
+        gate.userData = { type: 'gate', mode: 'x2' }; 
+        scene.add(gate);
+        objects.push(gate);
+        return; 
+    }
+
+    const obsChance = BASE_OBSTACLE_RATE * difficultyMultiplier;
+    
+    if (Math.random() < obsChance) { 
+        createObstacle(laneWidth, zPos);
+        return;
+    }
+
+    const gateGeo = new THREE.BoxGeometry(laneWidth * 0.8, 3, 0.2);
+    const texture = createTextTexture("+1");
+    const gateMat = new THREE.MeshPhongMaterial({ map: texture, transparent: true, opacity: 0.8 });
+    const gate = new THREE.Mesh(gateGeo, gateMat);
+    gate.position.set(laneWidth, 1.5, zPos);
+    gate.userData = { type: 'gate', mode: 'plus1' }; 
+    scene.add(gate);
+    objects.push(gate);
+}
+
+function spawnBoss(zPos, hp) {
+    const boss = createHuman(0x880000, 7); 
+    boss.position.set(-laneWidth * 0.5, 0, zPos);
+    boss.rotation.y = Math.PI; 
+    
+    if (!hp) hp = (currentDifficulty === 'impossible') ? 120 : 100;
+
+    boss.userData = { type: 'boss', hp: hp };
+    
+    const body = boss.getObjectByName("body");
+    if(body) {
+        body.material = new THREE.MeshPhongMaterial({ map: createBossTexture(hp) });
+    }
+    
+    scene.add(boss);
+    objects.push(boss);
+}
+
+function spawnWave(zPos) {
+    if (!spawnEnabled) return;
+
+    spawnGateOnly(zPos);
+
+    const enemyStartX = -laneWidth * 1.5 + 0.6;
+    const enemyEndX = 0.5 * laneWidth - 1.0; 
+    const enemyCountPerRow = 10;
+    const obsChance = BASE_OBSTACLE_RATE * difficultyMultiplier;
+
+    // ボーナスアイテムは初回のみなので削除
+
+    for(let r=0; r<2; r++) { 
+        for(let c=0; c<enemyCountPerRow; c++) {
+            const posX = enemyStartX + (c * (enemyEndX - enemyStartX) / (enemyCountPerRow - 1));
+            
+            if (Math.random() < obsChance) {
+                createObstacle(posX, zPos + (r * 2.5));
+            } else {
+                const enemy = createHuman(0xff0000);
+                enemy.position.set(posX, 0, zPos + (r * 2.5));
+                enemy.userData = { type: 'enemy' };
+                scene.add(enemy);
+                objects.push(enemy);
+            }
+        }
+    }
+}
+
+function onWindowResize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function updateSoldiers() {
+    for (let i = 1; i < soldiers.length; i++) {
+        const row = Math.floor(i / 6);
+        const col = (i % 6) - 2.5;
+        const tx = player.position.x + col * 0.9;
+        const tz = player.position.z - row * 1.4;
+        soldiers[i].position.x += (tx - soldiers[i].position.x) * 0.1;
+        soldiers[i].position.z += (tz - soldiers[i].position.z) * 0.1;
+        soldiers[i].position.y = Math.abs(Math.sin(Date.now() * 0.005 + i)) * 0.2;
+    }
+    if(player) player.position.y = Math.abs(Math.sin(Date.now() * 0.005)) * 0.2;
+
+    if (flashCounter > 0) {
+        flashCounter--;
+        soldiers.forEach(s => {
+            const body = s.getObjectByName("body");
+            if(body) body.material.emissive = new THREE.Color(0x555555);
+        });
+    } else {
+        soldiers.forEach(s => {
+            const body = s.getObjectByName("body");
+            if(body) body.material.emissive = new THREE.Color(0x000000);
+        });
+    }
+}
+
+function updateBossVisual(bossObj) {
+    const body = bossObj.getObjectByName("body");
+    if(body && bossObj.userData.hp >= 0) {
+        body.material.map = createBossTexture(bossObj.userData.hp);
+    }
+}
+
+function updateBonusVisual(item) {
+    item.material.map = createItemTexture(item.userData.hp);
+}
+
+function animate() {
+    if (!gameRunning) return;
+    animationId = requestAnimationFrame(animate);
+
+    const now = Date.now();
+    const elapsed = (now - startTime) / 1000;
+    let timeLeft = Math.max(0, Math.ceil(timeLimit - elapsed));
+    
+    if (timeLeft <= 0) {
+        spawnEnabled = false;
+        const enemiesAlive = objects.some(o => o.userData.type === 'enemy' || o.userData.type === 'boss');
+        if (!enemiesAlive) {
+            endGame(true); // CLEAR
+            return;
+        }
+    }
+
+    if (timeLeft <= 50 && !bossSpawned50) {
+        spawnBoss(player.position.z + 100);
+        bossSpawned50 = true;
+    }
+    if (timeLeft <= 35 && !bossSpawned35) {
+        spawnBoss(player.position.z + 100);
+        bossSpawned35 = true;
+    }
+    if (timeLeft <= 20 && !bossSpawned20) {
+        spawnBoss(player.position.z + 100);
+        bossSpawned20 = true;
+    }
+    if (currentDifficulty === 'impossible' && timeLeft <= 8 && !bossSpawned5) {
+        spawnBoss(player.position.z + 100, 150);
+        bossSpawned5 = true;
+    }
+
+    const margin = 1.0;
+    const leftLimit = -1.5 * laneWidth + margin;
+    const rightLimit = 2.5 * laneWidth - margin;
+    
+    const currentTargetX = Math.max(leftLimit, Math.min(rightLimit, targetX));
+    if(player) {
+        player.position.x += (currentTargetX - player.position.x) * 0.1;
+        player.position.z += gameSpeed;
+
+        camera.position.z = player.position.z - 30;
+        camera.position.x = player.position.x * 0.4;
+        camera.lookAt(player.position.x, 3, player.position.z + 25);
+    }
+
+    if (theBonusItem) {
+        theBonusItem.position.z = player.position.z + BONUS_DISTANCE;
+    }
+
+    let shootInterval = 300;
+    if (isRainbowMode) shootInterval = 200; 
+
+    if (now - lastShootTime > shootInterval) {
+        const shootersCount = Math.min(soldiers.length, 20);
+        for(let i=0; i < shootersCount; i++) {
+            const sIdx = soldiers.length > 20 ? Math.floor(Math.random() * soldiers.length) : i;
+            const s = soldiers[sIdx];
+            if(s) spawnBullet(s.position.x, s.position.z);
+        }
+        lastShootTime = now;
+    }
+
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.position.z += 1.5; 
+        if (b.position.z > b.userData.startZ + BULLET_RANGE) {
+            scene.remove(b);
+            bullets.splice(i, 1);
+        }
+    }
+
+    if (player && spawnEnabled && player.position.z + 100 > lastSpawnZ) {
+        lastSpawnZ += GATE_INTERVAL;
+        spawnWave(lastSpawnZ);
+    }
+
+    for (let i = objects.length - 1; i >= 0; i--) {
+        const obj = objects[i];
+        const type = obj.userData.type;
+
+        if (type === 'gate' && obj.userData.mode === 'x2') {
+            const time = Date.now() * 0.005;
+            obj.material.emissive.setHSL(0.15, 1.0, 0.5 + Math.sin(time) * 0.3);
+        }
+
+        if (type === 'obstacle') {
+            let obstacleDestroyed = false;
+
+            if (player && Math.abs(obj.position.z - player.position.z) < 10) {
+                for (let k = soldiers.length - 1; k >= 0; k--) {
+                    const s = soldiers[k];
+                    const dx = Math.abs(s.position.x - obj.position.x);
+                    const dz = Math.abs(s.position.z - obj.position.z);
+                    
+                    if (dx < 0.6 && dz < 0.6) {
+                        scene.remove(s);
+                        soldiers.splice(k, 1);
+                        deadCount++;
+                        
+                        obj.userData.hp -= 1;
+
+                        if (soldiers.length <= 0) {
+                            endGame(false); 
+                            return;
+                        }
+
+                        if (k === 0) {
+                            player = soldiers[0];
+                        }
+
+                        if (obj.userData.hp <= 0) {
+                            scene.remove(obj);
+                            objects.splice(i, 1);
+                            obstacleDestroyed = true;
+                            break; 
+                        }
+                    }
+                }
+            }
+
+            if (obstacleDestroyed) continue;
+
+            if (player && obj.position.z < player.position.z - 40) {
+                scene.remove(obj);
+                objects.splice(i, 1);
+            }
+            continue; 
+        }
+
+        if (type === 'enemy' || type === 'boss' || type === 'bonus') {
+            if (type !== 'bonus' && player && obj.position.z < player.position.z - 2.0) {
+                endGame(false); 
+                return;
+            }
+
+            let hitDist = 2.5;
+            if (type === 'enemy') hitDist = 3.0;
+            if (type === 'boss') hitDist = 6.0;
+            if (type === 'bonus') hitDist = 5.0; 
+            
+            for (let j = bullets.length - 1; j >= 0; j--) {
+                const b = bullets[j];
+                if (Math.abs(b.position.z - obj.position.z) < hitDist && Math.abs(b.position.x - obj.position.x) < hitDist) {
+                    
+                    if (type === 'boss') {
+                        obj.userData.hp -= 1;
+                        updateBossVisual(obj);
+                        if (obj.userData.hp <= 0) {
+                            scene.remove(obj);
+                            objects.splice(i, 1);
+                        }
+                    } else if (type === 'bonus') {
+                        obj.userData.hp -= 1;
+                        updateBonusVisual(obj);
+                        if (obj.userData.hp <= 0) {
+                            scene.remove(obj);
+                            objects.splice(i, 1);
+                            isRainbowMode = true; 
+                            flashCounter = 20; 
+                            theBonusItem = null; 
+                        }
+                    } else {
+                        scene.remove(obj);
+                        objects.splice(i, 1);
+                    }
+                    
+                    scene.remove(b);
+                    bullets.splice(j, 1);
+                    break;
+                }
+            }
+        }
+
+        if (player && obj && Math.abs(obj.position.z - player.position.z) < (type === 'boss' ? 4 : 2)) {
+            if (Math.abs(obj.position.x - player.position.x) < (type === 'boss' ? 4 : 3)) {
+                
+                if (type === 'gate') {
+                    if (obj.userData.mode === 'x2') {
+                        const currentCount = soldiers.length;
+                        const addCount = Math.min(currentCount, 200); 
+                        for(let k=0; k<addCount; k++) {
+                            const newS = createHuman(0x3b82f6);
+                            const row = Math.floor(soldiers.length / 6);
+                            const col = (soldiers.length % 6) - 2.5;
+                            newS.position.set(
+                                player.position.x + col + (Math.random() - 0.5), 
+                                0, 
+                                player.position.z - row - (Math.random() * 2)
+                            );
+                            scene.add(newS);
+                            soldiers.push(newS);
+                        }
+                    } else {
+                        const newS = createHuman(0x3b82f6);
+                        newS.position.set(player.position.x, 0, player.position.z - 2);
+                        scene.add(newS);
+                        soldiers.push(newS);
+                    }
+                    scene.remove(obj);
+                    objects.splice(i, 1);
+                
+                } else if (type === 'enemy') {
+                    if (soldiers.length <= 1) {
+                        endGame(false);
+                        return;
+                    } else {
+                        const lost = soldiers.pop();
+                        scene.remove(lost); 
+                        scene.remove(obj);  
+                        objects.splice(i, 1);
+                        deadCount++;
+                    }
+                
+                } else if (type === 'boss') {
+                    endGame(false);
+                    return;
+                }
+            }
+        }
+
+        if (player && obj && obj.position.z < player.position.z - 40) {
+            scene.remove(obj);
+            objects.splice(i, 1);
+        }
+    }
+
+    updateSoldiers();
+    document.getElementById('count').innerText = soldiers.length;
+    document.getElementById('dead-count').innerText = deadCount;
+    renderer.render(scene, camera);
+}
+
+window.onload = init;
+</script>
+</body>
+</html>
